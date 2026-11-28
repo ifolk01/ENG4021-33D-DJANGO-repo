@@ -2299,3 +2299,15 @@ msgstr "No applications received yet"
 
 msgid "Assim que estudantes se candidatarem a esta vaga, eles aparecerão listados aqui."
 msgstr "As soon as students apply to this job, they will be listed here."
+
+msgid "Atualize os dados e a descrição da sua empresa."
+msgstr "Update your company's details and description."
+
+msgid "Identificação da empresa"
+msgstr "Company identification"
+
+msgid "Informações de identificação e acesso no Connecto."
+msgstr "Identification and access information on Connecto."
+
+msgid "Apresentação exibida nas vagas para os candidatos."
+msgstr "Overview displayed on job listings for candidates."
