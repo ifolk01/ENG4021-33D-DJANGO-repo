@@ -2306,3 +2306,15 @@ msgstr "Aún no se han recibido postulaciones"
 
 msgid "Assim que estudantes se candidatarem a esta vaga, eles aparecerão listados aqui."
 msgstr "Tan pronto como los estudiantes se postulen a esta vacante, aparecerán listados aquí."
+
+msgid "Atualize os dados e a descrição da sua empresa."
+msgstr "Actualiza los datos y la descripción de tu empresa."
+
+msgid "Identificação da empresa"
+msgstr "Identificación de la empresa"
+
+msgid "Informações de identificação e acesso no Connecto."
+msgstr "Información de identificación y acceso en Connecto."
+
+msgid "Apresentação exibida nas vagas para os candidatos."
+msgstr "Presentación mostrada en las vacantes para los candidatos."

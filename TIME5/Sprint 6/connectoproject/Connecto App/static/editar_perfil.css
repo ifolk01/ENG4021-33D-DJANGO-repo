@@ -272,7 +272,8 @@
 }
 
 .edit-profile-field input,
-.edit-profile-field select {
+.edit-profile-field select,
+.edit-profile-field textarea {
   width: 100%;
   min-width: 0;
   min-height: 48px;
@@ -288,17 +289,26 @@
   transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
 }
 
-.edit-profile-field input::placeholder {
+.edit-profile-field textarea {
+  min-height: 128px;
+  padding: 12px var(--connecto-space-base, 16px);
+  resize: vertical;
+}
+
+.edit-profile-field input::placeholder,
+.edit-profile-field textarea::placeholder {
   color: var(--tema-muted, var(--connecto-muted, #85868c));
 }
 
 .edit-profile-field input:hover,
-.edit-profile-field select:hover {
+.edit-profile-field select:hover,
+.edit-profile-field textarea:hover {
   border-color: color-mix(in srgb, var(--connecto-navy, #30354f) 16%, var(--tema-line, #e8e7df));
 }
 
 .edit-profile-field input:focus,
-.edit-profile-field select:focus {
+.edit-profile-field select:focus,
+.edit-profile-field textarea:focus {
   border-color: var(--connecto-cyan, #1596b7);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--connecto-cyan, #1596b7) 11%, transparent);
 }
@@ -316,6 +326,29 @@
   color: var(--tema-muted, var(--connecto-muted, #73757d));
   font-size: var(--connecto-text-xs, 11px);
   line-height: 1.35;
+}
+
+.edit-profile-char-count {
+  display: block;
+  margin-top: 6px;
+  text-align: right;
+  color: var(--tema-muted, var(--connecto-muted, #73757d));
+  font-size: var(--connecto-text-xs, 11px);
+  font-weight: 600;
+}
+
+.edit-profile-role-badge {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: var(--connecto-radius-pill, 999px);
+  background: var(--tema-cyan-soft, var(--connecto-cyan-soft, #e4f4f8));
+  color: var(--connecto-cyan, #1596b7);
+  font-size: var(--connecto-text-xs, 11px);
+  font-weight: 750;
+  white-space: nowrap;
 }
 
 .edit-profile-field-row {
@@ -487,7 +520,8 @@
     font-size: var(--connecto-text-xl, 18px);
   }
 
-  .edit-profile-photo-link {
+  .edit-profile-photo-link,
+  .edit-profile-role-badge {
     grid-column: 1 / -1;
     justify-self: start;
   }
