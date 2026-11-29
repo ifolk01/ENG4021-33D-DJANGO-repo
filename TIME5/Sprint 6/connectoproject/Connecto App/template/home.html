@@ -114,7 +114,7 @@
       {% for vaga in vagas %}
         <article
           class="job-card"
-          data-search="{{ vaga.titulo }} {{ vaga.empresa.nome }} {{ vaga.cidade }} {{ vaga.local }} {{ vaga.modalidade }} {{ vaga.area }} {{ vaga.descricao }}"
+          data-search="{{ vaga.titulo }} {{ vaga.empresa.nome }} {{ vaga.cidade }} {{ vaga.local }} {{ vaga.modalidade }} {% if vaga.modalidade %}{% trans vaga.modalidade %}{% endif %} {{ vaga.area }} {% if vaga.area %}{% trans vaga.area %}{% endif %} {{ vaga.descricao }}"
         >
           <form
             method="post"
@@ -182,7 +182,7 @@
               {% endif %}
 
               {% if vaga.modalidade %}
-                <span class="job-chip job-chip--work">{{ vaga.modalidade }}</span>
+                <span class="job-chip job-chip--work">{% trans vaga.modalidade %}</span>
               {% endif %}
 
               {% if vaga.area %}
