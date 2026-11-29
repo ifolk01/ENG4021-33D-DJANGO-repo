@@ -1,52 +1,52 @@
-from django.contrib.auth import authenticate, login as auth_login
-from django.contrib.auth import update_session_auth_hash
+import json
+import logging
+from smtplib import SMTPException
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
-from django.urls import reverse
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
-from django.utils.http import url_has_allowed_host_and_scheme
-from .webpush_service import enviar_push
-from .forms import FotoPerfilForm
-from .models import (
-    Candidatura,
-    Empresa,
-    Curso,
-    Conversa,
-    Favorito,
-    Mensagem,
-    Notificacao,
-    Oportunidade,
-    PushSubscription,
-    VagaDescartada,
-    PerfilUsuario,
-    HistoricoStatusCandidatura,
-    SolicitacaoSuporte,
-)
-from django.contrib import messages
-from django.conf import settings
-from django.core.mail import send_mail
-from smtplib import SMTPException
-import json
-import logging
 
+from .forms import FotoPerfilForm
 from .gemini_service import (
     GeminiConfigurationError,
     GeminiResponseError,
     responder_sobre_vaga,
 )
-from django.core.validators import validate_email
-from django.core.exceptions import ValidationError
-from django.contrib.auth import logout as auth_logout
-from django.utils.translation import gettext_lazy as _
+from .models import (
+    Candidatura,
+    Conversa,
+    Curso,
+    Empresa,
+    Favorito,
+    HistoricoStatusCandidatura,
+    Mensagem,
+    Notificacao,
+    Oportunidade,
+    PerfilUsuario,
+    PushSubscription,
+    SolicitacaoSuporte,
+    VagaDescartada,
+)
+from .webpush_service import enviar_push
+
 logger = logging.getLogger(__name__)
+
 
 def login(request):
     if request.method == "POST":
@@ -71,7 +71,7 @@ def login(request):
                     auth_login(request, user)
                     return redirect("perfil_empresa")
 
-            erro = "Email ou senha incorretos. Tente novamente."
+            erro = _("Email ou senha incorretos. Tente novamente.")
 
         else:
             user = authenticate(
@@ -86,7 +86,7 @@ def login(request):
                 auth_login(request, user)
                 return redirect("home")
 
-            erro = "Matrícula ou senha incorretos. Tente novamente."
+            erro = _("Matrícula ou senha incorretos. Tente novamente.")
 
         return render(
             request,
@@ -98,6 +98,7 @@ def login(request):
         )
 
     return render(request, "Login.html")
+
 
 def criar_conta(request):
     cursos = Curso.objects.all().order_by("nome")
@@ -133,48 +134,48 @@ def criar_conta(request):
         erro = None
 
         if not nome or not matricula or not email or not senha or not confirmar_senha:
-            erro = "Preencha todos os campos obrigatórios."
+            erro = _("Preencha todos os campos obrigatórios.")
         elif len(matricula) > 150:
-            erro = "A matrícula deve ter no máximo 150 caracteres."
+            erro = _("A matrícula deve ter no máximo 150 caracteres.")
         else:
             try:
                 validate_email(email)
             except ValidationError:
-                erro = "Informe um e-mail válido para recuperação da conta."
+                erro = _("Informe um e-mail válido para recuperação da conta.")
 
         if not erro and User.objects.filter(username__iexact=matricula).exists():
-            erro = "Esta matrícula já está cadastrada."
+            erro = _("Esta matrícula já está cadastrada.")
 
         if not erro and (
             User.objects.filter(email__iexact=email).exists()
             or Empresa.objects.filter(email__iexact=email).exists()
         ):
-            erro = "Este e-mail já está vinculado a outra conta."
+            erro = _("Este e-mail já está vinculado a outra conta.")
 
         if not erro and len(senha) < 6:
-            erro = "A senha deve ter no mínimo 6 caracteres."
+            erro = _("A senha deve ter no mínimo 6 caracteres.")
 
         if not erro and senha != confirmar_senha:
-            erro = "As senhas não coincidem."
+            erro = _("As senhas não coincidem.")
 
         if not erro and not curso_id:
-            erro = "Selecione seu curso."
+            erro = _("Selecione seu curso.")
 
         curso = None
         if not erro:
             try:
                 curso = Curso.objects.get(pk=curso_id)
             except (Curso.DoesNotExist, ValueError, TypeError):
-                erro = "Curso inválido."
+                erro = _("Curso inválido.")
 
         periodo_numero = None
         if not erro and periodo:
             try:
                 periodo_numero = int(periodo)
                 if periodo_numero < 1 or periodo_numero > 20:
-                    erro = "Informe um período válido."
+                    erro = _("Informe um período válido.")
             except ValueError:
-                erro = "Informe um período válido."
+                erro = _("Informe um período válido.")
 
         if erro:
             return render(
@@ -207,7 +208,7 @@ def criar_conta(request):
 
         messages.success(
             request,
-            "Conta criada com sucesso. Seu e-mail foi cadastrado para recuperação de senha.",
+            _("Conta criada com sucesso. Seu e-mail foi cadastrado para recuperação de senha."),
         )
         return redirect("login")
 
@@ -219,6 +220,7 @@ def criar_conta(request):
             "valores": valores,
         },
     )
+
 
 def criar_conta_empresa(request):
     if request.method == "POST":
@@ -233,29 +235,29 @@ def criar_conta_empresa(request):
             email_valido = False
 
         if not nome or not email or not senha or not confirmar_senha:
-            erro = "Preencha todos os campos obrigatórios."
+            erro = _("Preencha todos os campos obrigatórios.")
 
         elif len(nome) > 100:
-            erro = "O nome da empresa deve ter no máximo 100 caracteres."
-        
+            erro = _("O nome da empresa deve ter no máximo 100 caracteres.")
+
         elif not email_valido:
-            erro = "Informe um e-mail válido."
+            erro = _("Informe um e-mail válido.")
 
         elif len(email) > 150:
-            erro = "O e-mail deve ter no máximo 150 caracteres."
+            erro = _("O e-mail deve ter no máximo 150 caracteres.")
 
         elif len(senha) < 6:
-            erro = "A senha deve ter no mínimo 6 caracteres."
+            erro = _("A senha deve ter no mínimo 6 caracteres.")
 
         elif senha != confirmar_senha:
-            erro = "As senhas não coincidem."
+            erro = _("As senhas não coincidem.")
 
         elif (
             Empresa.objects.filter(email__iexact=email).exists()
             or User.objects.filter(email__iexact=email).exists()
             or User.objects.filter(username__iexact=email).exists()
         ):
-            erro = "Este e-mail já está cadastrado."
+            erro = _("Este e-mail já está cadastrado.")
 
         else:
             with transaction.atomic():
@@ -281,6 +283,7 @@ def criar_conta_empresa(request):
 
     return render(request, "criar_conta_empresa.html")
 
+
 # chat
 @transaction.atomic
 def _criar_candidatura_e_conversa(usuario, oportunidade, origem):
@@ -298,8 +301,6 @@ def _criar_candidatura_e_conversa(usuario, oportunidade, origem):
         oportunidade=oportunidade,
     )
 
-    # Só gera uma nova notificação quando a candidatura
-    # realmente foi criada agora.
     if criada:
         notificacao, _ = Notificacao.objects.get_or_create(
             usuario=usuario,
@@ -309,11 +310,10 @@ def _criar_candidatura_e_conversa(usuario, oportunidade, origem):
         def enviar_depois_do_commit():
             enviado = enviar_push(
                 usuario=usuario,
-                titulo="Candidatura enviada",
-                mensagem=(
-                    f'Sua candidatura para "{oportunidade.titulo}" '
-                    "foi registrada com sucesso."
-                ),
+                titulo=_("Candidatura enviada"),
+                mensagem=_(
+                    'Sua candidatura para "%(titulo)s" foi registrada com sucesso.'
+                ) % {"titulo": oportunidade.titulo},
                 url=f"/mensagens/{conversa.id}/",
             )
 
@@ -331,6 +331,7 @@ def _ids_candidatados(usuario):
     return Candidatura.objects.filter(usuario=usuario).values_list(
         "oportunidade_id", flat=True
     )
+
 
 @login_required
 def candidaturas_empresa(request):
@@ -557,7 +558,7 @@ def atualizar_status_candidatura(request, candidatura_id):
     }
 
     if novo_status not in status_validos:
-        messages.error(request, "Status inválido.")
+        messages.error(request, _("Status inválido."))
         return redirect("candidaturas_empresa")
 
     status_anterior = candidatura.status
@@ -565,7 +566,7 @@ def atualizar_status_candidatura(request, candidatura_id):
     if status_anterior == novo_status:
         messages.info(
             request,
-            "A candidatura já possui esse status.",
+            _("A candidatura já possui esse status."),
         )
         return redirect("candidaturas_empresa")
 
@@ -596,11 +597,13 @@ def atualizar_status_candidatura(request, candidatura_id):
         def enviar_depois_do_commit():
             enviado = enviar_push(
                 usuario=candidatura.usuario,
-                titulo="Candidatura atualizada",
-                mensagem=(
-                    f'Sua candidatura para "{candidatura.oportunidade.titulo}" '
-                    f'agora está como "{status_legivel}".'
-                ),
+                titulo=_("Candidatura atualizada"),
+                mensagem=_(
+                    'Sua candidatura para "%(titulo)s" agora está como "%(status)s".'
+                ) % {
+                    "titulo": candidatura.oportunidade.titulo,
+                    "status": status_legivel,
+                },
                 url=f"/candidaturas/{candidatura.id}/",
             )
 
@@ -613,7 +616,7 @@ def atualizar_status_candidatura(request, candidatura_id):
 
     messages.success(
         request,
-        "Status atualizado com sucesso.",
+        _("Status atualizado com sucesso."),
     )
 
     return redirect("candidaturas_empresa")
@@ -621,11 +624,17 @@ def atualizar_status_candidatura(request, candidatura_id):
 
 # Home / busca / vaga
 
+def _vagas_disponiveis_queryset():
+    hoje = timezone.localdate()
+    return Oportunidade.objects.filter(ativa=True).filter(
+        Q(prazo__isnull=True) | Q(prazo__gte=hoje)
+    )
+
+
 @login_required
 def home(request):
     usuario = request.user
 
-    # Vagas em que o usuário já se candidatou
     candidaturas_ids = Candidatura.objects.filter(
         usuario=usuario
     ).values_list(
@@ -633,15 +642,12 @@ def home(request):
         flat=True
     )
 
-    # Todas as vagas disponíveis
     vagas = (
-        Oportunidade.objects
-        .filter(ativa=True)
+        _vagas_disponiveis_queryset()
         .exclude(id__in=candidaturas_ids)
         .select_related("empresa")
     )
 
-    # Filtro selecionado pela URL
     area_selecionada = request.GET.get("area", "").strip()
 
     if area_selecionada:
@@ -649,10 +655,8 @@ def home(request):
             area__iexact=area_selecionada
         )
 
-    # Categorias que queremos exibir na interface
     categorias = (
-        Oportunidade.objects
-        .filter(ativa=True)
+        _vagas_disponiveis_queryset()
         .exclude(area="")
         .values_list("area", flat=True)
         .distinct()
@@ -680,6 +684,7 @@ def home(request):
         "home.html",
         contexto
     )
+
 
 @require_POST
 @login_required
@@ -709,18 +714,18 @@ def toggle_favorito(request, vaga_id):
 
     return redirect("home")
 
+
 @login_required
 def busca(request):
-    # Mantém a tela já existente. Depois podemos transformar esse q em filtro real.
     return render(request, "Tela_Joao_Felipe.html", {"q": request.GET.get("q", "")})
 
 
 @login_required
 def visualizacao_vaga(request, vaga_id=None):
     if vaga_id is None:
-        vaga = Oportunidade.objects.filter(ativa=True).select_related("empresa").first()
+        vaga = _vagas_disponiveis_queryset().select_related("empresa").first()
         if vaga is None:
-            raise Http404("Vaga não encontrada")
+            raise Http404(_("Vaga não encontrada"))
     else:
         vaga = get_object_or_404(
             Oportunidade.objects.select_related("empresa"),
@@ -733,6 +738,10 @@ def visualizacao_vaga(request, vaga_id=None):
         oportunidade=vaga,
     ).exists()
 
+    if not ja_candidatado and vaga.prazo and vaga.prazo < timezone.localdate():
+        messages.error(request, _("Esta vaga não está mais disponível pois o prazo foi encerrado."))
+        return redirect("home")
+
     return render(
         request,
         "visualizacao_vaga.html",
@@ -744,6 +753,10 @@ def visualizacao_vaga(request, vaga_id=None):
 @login_required
 def candidatar(request, vaga_id):
     vaga = get_object_or_404(Oportunidade, pk=vaga_id, ativa=True)
+    if vaga.prazo and vaga.prazo < timezone.localdate():
+        messages.error(request, _("Esta vaga não está mais disponível pois o prazo foi encerrado."))
+        return redirect("home")
+
     _criar_candidatura_e_conversa(request.user, vaga, origem="home")
 
     destino = request.POST.get("next")
@@ -752,7 +765,6 @@ def candidatar(request, vaga_id):
     if destino == "candidaturas":
         return redirect("candidaturas")
     return redirect("home")
-
 
 
 # Match Tinder
@@ -765,14 +777,14 @@ def match(request):
     ).values_list("oportunidade_id", flat=True)
 
     disponiveis = (
-        Oportunidade.objects.filter(ativa=True)
+        _vagas_disponiveis_queryset()
         .exclude(id__in=candidaturas_ids)
         .exclude(id__in=descartadas_ids)
         .select_related("empresa")
     )
 
     vaga = disponiveis.first()
-    total_vagas = Oportunidade.objects.filter(ativa=True).count()
+    total_vagas = _vagas_disponiveis_queryset().count()
     processadas = (
         Candidatura.objects.filter(usuario=request.user, origem="match").count()
         + VagaDescartada.objects.filter(usuario=request.user).count()
@@ -794,8 +806,10 @@ def match_acao(request, vaga_id):
     acao = request.POST.get("acao")
 
     if acao == "curtir":
+        if vaga.prazo and vaga.prazo < timezone.localdate():
+            messages.error(request, _("Esta vaga não está mais disponível pois o prazo foi encerrado."))
+            return redirect("match")
         _criar_candidatura_e_conversa(request.user, vaga, origem="match")
-        # Se já havia sido descartada por algum motivo, desfaz o descarte.
         VagaDescartada.objects.filter(
             usuario=request.user,
             oportunidade=vaga,
@@ -811,7 +825,6 @@ def match_acao(request, vaga_id):
             )
 
     return redirect("match")
-
 
 
 # Minhas candidaturas / favoritos
@@ -861,6 +874,7 @@ def candidaturas(request):
         contexto,
     )
 
+
 @login_required
 def favoritas(request):
     favoritos_qs = (
@@ -869,11 +883,10 @@ def favoritas(request):
         .order_by("-criado_em")
     )
     vagas_favoritas = [fav.oportunidade for fav in favoritos_qs]
-    
-    return render(request, 'favoritas.html', {
-        'vagas_favoritas': vagas_favoritas
-    })
 
+    return render(request, "favoritas.html", {
+        "vagas_favoritas": vagas_favoritas
+    })
 
 
 # Mensagens
@@ -894,9 +907,6 @@ def mensagens(request):
     itens = []
 
     for conversa_item in conversas:
-
-        # Usa as mensagens já carregadas pelo prefetch.
-        # A mensagem automática antiga continua escondida.
         mensagens_visiveis = [
             mensagem
             for mensagem in conversa_item.mensagens.all()
@@ -911,8 +921,6 @@ def mensagens(request):
             else None
         )
 
-        # Só mensagens da empresa/assistente podem ser
-        # consideradas não lidas pelo candidato.
         nao_lidas = sum(
             1
             for mensagem in mensagens_visiveis
@@ -953,9 +961,7 @@ def conversa(request, conversa_id):
         usuario=request.user,
         oportunidade=conversa_atual.oportunidade,
     ).first()
-    #mudança aqui 
-    # Ao abrir a conversa, todas as mensagens recebidas 
-    # da empresa são consideradas lidas pelo candidato.
+
     (
         conversa_atual.mensagens
         .filter(
@@ -963,21 +969,17 @@ def conversa(request, conversa_id):
             lida_pelo_candidato=False,
         )
         .exclude(
-            texto__startswith=
-                MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO
+            texto__startswith=MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO
         )
         .update(
             lida_pelo_candidato=True
         )
     )
 
-    # Conversas antigas podem conter a resposta fixa criada
-    # pela versão anterior do app. Ela continua escondida.
     mensagens_visiveis = (
         conversa_atual.mensagens
         .exclude(
-            texto__startswith=
-                MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO
+            texto__startswith=MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO
         )
     )
 
@@ -1013,12 +1015,11 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": False,
-                "erro": "Requisição inválida.",
+                "erro": _("Requisição inválida."),
             },
             status=400,
         )
 
-    # Compatível com versões do frontend que usam "pergunta" ou "mensagem".
     pergunta = str(
         dados.get("pergunta")
         or dados.get("mensagem")
@@ -1029,7 +1030,7 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": False,
-                "erro": "Digite uma pergunta para o assistente.",
+                "erro": _("Digite uma pergunta para o assistente."),
             },
             status=400,
         )
@@ -1038,12 +1039,11 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": False,
-                "erro": "A mensagem deve ter no máximo 2000 caracteres.",
+                "erro": _("A mensagem deve ter no máximo 2000 caracteres."),
             },
             status=400,
         )
 
-    # Últimas 8 mensagens, em ordem cronológica.
     historico = list(
         conversa.mensagens
         .exclude(texto__startswith=MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO)
@@ -1065,7 +1065,7 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": True,
-                "resposta": (
+                "resposta": _(
                     "O assistente está temporariamente indisponível. "
                     "Tente novamente em alguns instantes."
                 ),
@@ -1078,7 +1078,7 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": True,
-                "resposta": (
+                "resposta": _(
                     "Não consegui concluir essa resposta agora. "
                     "Tente novamente em alguns instantes."
                 ),
@@ -1091,7 +1091,7 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": True,
-                "resposta": (
+                "resposta": _(
                     "O assistente está temporariamente indisponível. "
                     "Tente novamente em alguns instantes."
                 ),
@@ -1099,7 +1099,6 @@ def assistente_vaga(request, conversa_id):
             }
         )
 
-    # Nunca permite None ou string vazia no banco.
     resposta = str(resposta or "").strip()
 
     if not resposta:
@@ -1110,29 +1109,28 @@ def assistente_vaga(request, conversa_id):
         return JsonResponse(
             {
                 "ok": True,
-                "resposta": (
+                "resposta": _(
                     "Não consegui concluir essa resposta agora. "
                     "Tente novamente em alguns instantes."
                 ),
                 "degradada": True,
             }
         )
-    #mudança aqui 
+
     with transaction.atomic():
         Mensagem.objects.create(
             conversa=conversa,
             autor="candidato",
             texto=pergunta,
-            #aqui
             lida_pelo_candidato=True,
-    )
+        )
 
         mensagem_assistente = Mensagem.objects.create(
             conversa=conversa,
             autor="empresa",
             texto=resposta,
             lida_pelo_candidato=True,
-    )
+        )
 
         conversa.save(update_fields=["atualizada_em"])
 
@@ -1144,7 +1142,6 @@ def assistente_vaga(request, conversa_id):
             "mensagem_id": mensagem_assistente.id,
         }
     )
-
 
 
 # Perfil
@@ -1171,12 +1168,12 @@ def editar_perfil(request):
         erro = None
 
         if not nome_formulario or not email_formulario:
-            erro = "Preencha nome e e-mail."
+            erro = _("Preencha nome e e-mail.")
         else:
             try:
                 validate_email(email_formulario)
             except ValidationError:
-                erro = "Informe um e-mail válido."
+                erro = _("Informe um e-mail válido.")
 
         if not erro and (
             User.objects.filter(email__iexact=email_formulario)
@@ -1186,7 +1183,7 @@ def editar_perfil(request):
             .exclude(usuario=usuario)
             .exists()
         ):
-            erro = "Este e-mail já está vinculado a outra conta."
+            erro = _("Este e-mail já está vinculado a outra conta.")
 
         if erro:
             messages.error(request, erro)
@@ -1216,7 +1213,7 @@ def editar_perfil(request):
 
             messages.success(
                 request,
-                "Perfil atualizado com sucesso! O e-mail informado também será usado na recuperação de senha.",
+                _("Perfil atualizado com sucesso! O e-mail informado também será usado na recuperação de senha."),
             )
             return redirect("perfil")
 
@@ -1232,6 +1229,7 @@ def editar_perfil(request):
         },
     )
 
+
 @login_required
 def perfil(request):
     usuario = request.user
@@ -1240,7 +1238,6 @@ def perfil(request):
         usuario=usuario
     )
 
-    
     if request.method == "POST":
         form = FotoPerfilForm(
             request.POST,
@@ -1249,48 +1246,43 @@ def perfil(request):
         )
 
         if not request.FILES.get("foto"):
-            messages.error(request, "Selecione uma foto antes de salvar.")
+            messages.error(request, _("Selecione uma foto antes de salvar."))
             return redirect("perfil")
 
         if form.is_valid():
             form.save()
-            messages.success(request, "Foto atualizada com sucesso!")
+            messages.success(request, _("Foto atualizada com sucesso!"))
             return redirect("perfil")
         else:
-            messages.error(request, "Não foi possível salvar a foto.")
+            messages.error(request, _("Não foi possível salvar a foto."))
 
     else:
         form = FotoPerfilForm(instance=perfil_usuario)
 
-
-
-
     nome = usuario.get_full_name().strip() or usuario.username
     matricula = usuario.username
-    email = usuario.email or "Não informado"
+    email = usuario.email or _("Não informado")
 
     iniciais = "".join(
         parte[0] for parte in nome.split()[:2]
     ).upper()
 
-    # O User padrão do Django não possui campo curso.
-    # Por enquanto mantemos esses dados no contexto.
     curso = (
         perfil_usuario.curso.nome
         if perfil_usuario.curso
-        else "Não informado"
-)
+        else _("Não informado")
+    )
 
     periodo = (
         perfil_usuario.periodo
         if perfil_usuario.periodo
-        else "Não informado"
-)
+        else _("Não informado")
+    )
 
     instituicao = (
         perfil_usuario.instituicao
-        or "Não informado"
-)
+        or _("Não informado")
+    )
 
     contexto = {
         "nome": nome,
@@ -1303,7 +1295,7 @@ def perfil(request):
         "instituicao": instituicao,
         "foto": perfil_usuario.foto,
         "foto_form": form,
-        
+
         "total_candidaturas":
             Candidatura.objects.filter(usuario=usuario).count(),
 
@@ -1319,6 +1311,7 @@ def perfil(request):
         "perfil.html",
         contexto
     )
+
 
 def esqueceu_senha(request):
     tipo_usuario = request.GET.get("tipo", "aluno").strip().lower()
@@ -1366,7 +1359,6 @@ def esqueceu_senha(request):
                 usuario = candidato
                 destinatario = (candidato.email or "").strip().lower()
 
-        # Resposta sempre genérica para não revelar se uma conta existe.
         if usuario and destinatario:
             uid = urlsafe_base64_encode(force_bytes(usuario.pk))
             token = default_token_generator.make_token(usuario)
@@ -1381,14 +1373,14 @@ def esqueceu_senha(request):
 
             try:
                 send_mail(
-                    subject="Connecto - Recuperação de senha",
-                    message=(
-                        f"Olá, {nome}!\n\n"
+                    subject=_("Connecto - Recuperação de senha"),
+                    message=_(
+                        "Olá, %(nome)s!\n\n"
                         "Recebemos uma solicitação para redefinir sua senha no Connecto.\n\n"
-                        f"Acesse o link abaixo para criar uma nova senha:\n{link}\n\n"
+                        "Acesse o link abaixo para criar uma nova senha:\n%(link)s\n\n"
                         "Se você não solicitou a recuperação, ignore este e-mail. "
                         "O link deixa de funcionar depois que a senha é alterada."
-                    ),
+                    ) % {"nome": nome, "link": link},
                     from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[destinatario],
                     fail_silently=False,
@@ -1413,6 +1405,7 @@ def esqueceu_senha(request):
         "esqueceu_senha.html",
         {"tipo_usuario": tipo_usuario},
     )
+
 
 def redefinir_senha(request, uidb64, token):
     usuario = None
@@ -1441,15 +1434,15 @@ def redefinir_senha(request, uidb64, token):
         confirmar_senha = request.POST.get("confirmar_senha", "")
 
         if len(senha) < 6:
-            erro = "A senha deve ter no mínimo 6 caracteres."
+            erro = _("A senha deve ter no mínimo 6 caracteres.")
         elif senha != confirmar_senha:
-            erro = "As senhas não coincidem."
+            erro = _("As senhas não coincidem.")
         else:
             usuario.set_password(senha)
             usuario.save(update_fields=["password"])
             messages.success(
                 request,
-                "Senha redefinida com sucesso. Entre com sua nova senha.",
+                _("Senha redefinida com sucesso. Entre com sua nova senha."),
             )
             return redirect("login")
 
@@ -1460,6 +1453,7 @@ def redefinir_senha(request, uidb64, token):
         )
 
     return render(request, "redefinir_senha.html")
+
 
 @login_required
 def duvidas_frequentes(request):
@@ -1501,8 +1495,6 @@ def notificacoes(request):
             notificacao.candidatura.oportunidade_id
         )
 
-    # Mantemos os objetos carregados com lida=False para o
-    # template poder destacar as novas.
     Notificacao.objects.filter(
         usuario=request.user,
         lida=False,
@@ -1516,6 +1508,7 @@ def notificacoes(request):
             "vapid_public_key": settings.VAPID_PUBLIC_KEY,
         },
     )
+
 
 @login_required
 def perfil_empresa(request):
@@ -1541,7 +1534,6 @@ def perfil_empresa(request):
 def editar_perfil_empregador(request):
     empresa = Empresa.objects.filter(usuario=request.user).first()
 
-    # Aluno não tem perfil de empresa: vai para o editar perfil dele
     if empresa is None:
         return redirect("editar_perfil")
 
@@ -1559,19 +1551,19 @@ def editar_perfil_empregador(request):
             email_valido = False
 
         if not nome or not email:
-            erro = "Preencha o nome da empresa e o e-mail."
+            erro = _("Preencha o nome da empresa e o e-mail.")
 
         elif len(nome) > 100:
-            erro = "O nome da empresa deve ter no máximo 100 caracteres."
+            erro = _("O nome da empresa deve ter no máximo 100 caracteres.")
 
         elif not email_valido:
-            erro = "Informe um e-mail válido."
+            erro = _("Informe um e-mail válido.")
 
         elif len(email) > 150:
-            erro = "O e-mail deve ter no máximo 150 caracteres."
+            erro = _("O e-mail deve ter no máximo 150 caracteres.")
 
         elif len(descricao) > 1000:
-            erro = "A descrição deve ter no máximo 1000 caracteres."
+            erro = _("A descrição deve ter no máximo 1000 caracteres.")
 
         elif (
             Empresa.objects.filter(email__iexact=email)
@@ -1584,7 +1576,7 @@ def editar_perfil_empregador(request):
             .exclude(pk=request.user.pk)
             .exists()
         ):
-            erro = "Este e-mail já está cadastrado."
+            erro = _("Este e-mail já está cadastrado.")
 
         else:
             with transaction.atomic():
@@ -1593,15 +1585,12 @@ def editar_perfil_empregador(request):
                 empresa.descricao = descricao
                 empresa.save(update_fields=["nome", "email", "descricao"])
 
-                # O login do empregador procura a empresa pelo e-mail,
-                # então o e-mail do usuário acompanha o da empresa
                 request.user.email = email
                 request.user.save(update_fields=["email"])
 
-            messages.success(request, "Perfil atualizado com sucesso!")
+            messages.success(request, _("Perfil atualizado com sucesso!"))
             return redirect("perfil_empresa")
 
-        # Se deu erro, a tela volta com o que a pessoa digitou
         empresa.nome = nome
         empresa.email = email
         empresa.descricao = descricao
@@ -1629,28 +1618,27 @@ def alterar_senha(request):
         confirmar_senha = request.POST.get("confirmar_senha", "")
 
         if not senha_atual or not nova_senha or not confirmar_senha:
-            erro = "Preencha todos os campos."
+            erro = _("Preencha todos os campos.")
 
         elif not usuario.check_password(senha_atual):
-            erro = "A senha atual está incorreta."
+            erro = _("A senha atual está incorreta.")
 
         elif len(nova_senha) < 6:
-            erro = "A nova senha deve ter no mínimo 6 caracteres."
+            erro = _("A nova senha deve ter no mínimo 6 caracteres.")
 
         elif nova_senha == senha_atual:
-            erro = "A nova senha precisa ser diferente da atual."
+            erro = _("A nova senha precisa ser diferente da atual.")
 
         elif nova_senha != confirmar_senha:
-            erro = "As senhas não coincidem."
+            erro = _("As senhas não coincidem.")
 
         else:
             usuario.set_password(nova_senha)
             usuario.save()
 
-            # Sem isso o Django desloga a pessoa depois de trocar a senha
             update_session_auth_hash(request, usuario)
 
-            messages.success(request, "Senha alterada com sucesso!")
+            messages.success(request, _("Senha alterada com sucesso!"))
 
             if eh_empresa:
                 return redirect("perfil_empresa")
@@ -1668,7 +1656,6 @@ def alterar_senha(request):
 
 @login_required
 def configuracoes(request):
-    # Empresa usa a mesma tela, com os links do empregador
     empresa = Empresa.objects.filter(usuario=request.user).first()
 
     return render(
@@ -1676,6 +1663,7 @@ def configuracoes(request):
         "configuracoes.html",
         {"empresa": empresa},
     )
+
 
 @require_POST
 @login_required
@@ -1688,7 +1676,7 @@ def push_subscribe(request):
 
     if not endpoint:
         return JsonResponse(
-            {"erro": "Subscription inválida"},
+            {"erro": _("Subscription inválida")},
             status=400
         )
 
@@ -1706,7 +1694,7 @@ def push_subscribe(request):
         "ok": True
     })
 
-#mexi aqui
+
 @require_POST
 @login_required
 def verificar_notificacoes(request):
@@ -1727,8 +1715,7 @@ def verificar_notificacoes(request):
             lida_pelo_candidato=False,
         )
         .exclude(
-            texto__startswith=
-                MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO
+            texto__startswith=MENSAGEM_AUTOMATICA_ANTIGA_PREFIXO
         )
         .count()
     )
@@ -1740,7 +1727,6 @@ def verificar_notificacoes(request):
             "mensagens_nao_lidas": mensagens_nao_lidas,
         }
     )
-
 
 
 @login_required
@@ -1762,15 +1748,15 @@ def abrir_solicitacao(request):
         erro = None
 
         if not assunto:
-            erro = "Digite o assunto da solicitação."
+            erro = _("Digite o assunto da solicitação.")
         elif len(assunto) > 120:
-            erro = "O assunto deve ter no máximo 120 caracteres."
+            erro = _("O assunto deve ter no máximo 120 caracteres.")
         elif "\n" in assunto or "\r" in assunto:
-            erro = "O assunto deve conter apenas uma linha."
+            erro = _("O assunto deve conter apenas uma linha.")
         elif not mensagem:
-            erro = "Digite uma mensagem antes de enviar."
+            erro = _("Digite uma mensagem antes de enviar.")
         elif len(mensagem) > 3000:
-            erro = "A mensagem deve ter no máximo 3000 caracteres."
+            erro = _("A mensagem deve ter no máximo 3000 caracteres.")
 
         if erro:
             messages.error(request, erro)
@@ -1783,8 +1769,6 @@ def abrir_solicitacao(request):
                 mensagem=mensagem,
             )
 
-            # O registro no banco é a fonte principal. O e-mail é apenas
-            # uma notificação adicional e não bloqueia a abertura do chamado.
             support_email = getattr(settings, "SUPPORT_EMAIL", "").strip()
             default_from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "").strip()
 
@@ -1793,21 +1777,32 @@ def abrir_solicitacao(request):
                 nome = usuario.get_full_name().strip() or usuario.username
                 identificacao = empresa.nome if empresa else usuario.username
 
-                conteudo = (
+                conteudo = _(
                     "Nova solicitação de suporte - Connecto\n\n"
-                    f"ID: {solicitacao.pk}\n"
-                    f"Assunto: {assunto}\n"
-                    f"Solicitante: {nome}\n"
-                    f"Tipo de conta: {solicitacao.get_tipo_conta_display()}\n"
-                    f"Identificação: {identificacao}\n"
-                    f"E-mail: {usuario.email or 'Não informado'}\n\n"
+                    "ID: %(id)s\n"
+                    "Assunto: %(assunto)s\n"
+                    "Solicitante: %(nome)s\n"
+                    "Tipo de conta: %(tipo_conta)s\n"
+                    "Identificação: %(identificacao)s\n"
+                    "E-mail: %(email)s\n\n"
                     "Mensagem:\n"
-                    f"{mensagem}"
-                )
+                    "%(mensagem)s"
+                ) % {
+                    "id": solicitacao.pk,
+                    "assunto": assunto,
+                    "nome": nome,
+                    "tipo_conta": solicitacao.get_tipo_conta_display(),
+                    "identificacao": identificacao,
+                    "email": usuario.email or _("Não informado"),
+                    "mensagem": mensagem,
+                }
 
                 try:
                     enviados = send_mail(
-                        subject=f"Connecto - Suporte #{solicitacao.pk}: {assunto}",
+                        subject=_("Connecto - Suporte #%(id)s: %(assunto)s") % {
+                            "id": solicitacao.pk,
+                            "assunto": assunto,
+                        },
                         message=conteudo,
                         from_email=default_from_email,
                         recipient_list=[support_email],
@@ -1827,7 +1822,7 @@ def abrir_solicitacao(request):
 
             messages.success(
                 request,
-                f"Solicitação #{solicitacao.pk} registrada com sucesso!",
+                _("Solicitação #%(id)s registrada com sucesso!") % {"id": solicitacao.pk},
             )
             return redirect("abrir_solicitacao")
 
@@ -1848,33 +1843,30 @@ def excluir_conta(request):
     usuario = request.user
     senha_atual = request.POST.get("password", "")
     confirmacao = request.POST.get("confirmacao", "").strip().upper()
+    palavra_confirmacao = _("EXCLUIR").upper()
 
-    # A exclusão precisa ser validada também no backend. O JavaScript apenas
-    # melhora a experiência e nunca é considerado uma barreira de segurança.
-    if confirmacao != "EXCLUIR":
+    if confirmacao not in {"EXCLUIR", palavra_confirmacao}:
         messages.error(
             request,
-            "Para excluir a conta, digite EXCLUIR exatamente como solicitado.",
+            _("Para excluir a conta, digite %(palavra)s exatamente como solicitado.")
+            % {"palavra": palavra_confirmacao},
         )
         return redirect("perfil")
 
     if not senha_atual or not usuario.check_password(senha_atual):
         messages.error(
             request,
-            "A senha atual está incorreta. A conta não foi excluída.",
+            _("A senha atual está incorreta. A conta não foi excluída."),
         )
         return redirect("perfil")
 
-    # Os modelos ligados ao usuário usam on_delete=CASCADE, então candidaturas,
-    # favoritos, conversas, notificações e o perfil associado são removidos
-    # junto com o User.
     with transaction.atomic():
         usuario.delete()
 
     auth_logout(request)
     messages.success(
         request,
-        "Sua conta e os dados associados foram excluídos com sucesso.",
+        _("Sua conta e os dados associados foram excluídos com sucesso."),
     )
     return redirect("login")
 
@@ -1884,4 +1876,3 @@ def excluir_conta(request):
 def sair_da_conta(request):
     auth_logout(request)
     return redirect("login")
-

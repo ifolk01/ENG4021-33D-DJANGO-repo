@@ -39,7 +39,7 @@
 
       <div class="vaga-empresa-tags">
         {% if vaga.modalidade %}
-          <span class="vaga-tag-chip">{{ vaga.modalidade }}</span>
+          <span class="vaga-tag-chip">{% trans vaga.modalidade %}</span>
         {% endif %}
         {% if vaga.area %}
           <span class="vaga-tag-chip vaga-tag-chip--cyan">{% trans vaga.area %}</span>

@@ -1,7 +1,7 @@
 {% load static %}
 {% load i18n %}
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="{{ LANGUAGE_CODE|default:'pt-br' }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -48,7 +48,7 @@
 
             <div class="vaga-empresa-tags">
               {% if vaga.modalidade %}
-                <span class="vaga-tag-chip">{{ vaga.modalidade }}</span>
+                <span class="vaga-tag-chip">{{ vaga.get_modalidade_display }}</span>
               {% endif %}
               {% if vaga.area %}
                 <span class="vaga-tag-chip vaga-tag-chip--cyan">{% trans vaga.area %}</span>
