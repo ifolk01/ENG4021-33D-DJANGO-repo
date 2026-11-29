@@ -1,7 +1,7 @@
 {% load static %}
 {% load i18n %}
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="{{ LANGUAGE_CODE|default:'pt-br' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -64,7 +64,7 @@
           <select id="curso" name="curso" class="auth-input" required>
             <option value="">{% trans "Selecione seu curso" %}</option>
             {% for curso in cursos %}
-              <option value="{{ curso.id }}" {% if valores.curso == curso.id|stringformat:"s" %}selected{% endif %}>{{ curso.nome }}</option>
+              <option value="{{ curso.id }}" {% if valores.curso == curso.id|stringformat:"s" %}selected{% endif %}>{% trans curso.nome %}</option>
             {% endfor %}
           </select>
         </div>

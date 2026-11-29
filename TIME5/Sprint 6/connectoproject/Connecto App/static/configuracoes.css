@@ -163,7 +163,8 @@
   font-size: var(--connecto-text-md);
 }
 
-.card-preferencias .botao-tema {
+.card-preferencias .botao-tema,
+.card-preferencias .botao-tema[aria-pressed="true"] {
   width: 100%;
   min-height: 54px;
   display: flex;
@@ -171,9 +172,8 @@
   gap: var(--connecto-space-md);
   margin: 0;
   padding: var(--connecto-space-md) 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 0;
+  border: 0;
+  border-top: 1px solid var(--tema-line, var(--connecto-line));
   border-radius: 0;
   background: transparent;
   color: var(--tema-ink, var(--connecto-text));

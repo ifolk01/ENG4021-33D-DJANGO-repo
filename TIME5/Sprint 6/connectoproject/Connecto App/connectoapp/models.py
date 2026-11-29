@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class Curso(models.Model):
@@ -9,7 +10,6 @@ class Curso(models.Model):
         return self.nome
 
 
-
 class Usuario(models.Model):
     nome = models.CharField(max_length=100)
     email = models.EmailField()
@@ -17,22 +17,20 @@ class Usuario(models.Model):
     periodo = models.IntegerField()
     curso = models.ForeignKey(Curso, on_delete=models.CASCADE)
 
-
     def __str__(self):
         return self.nome
-
 
 
 class PerfilUsuario(models.Model):
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="perfil"
+        related_name="perfil",
     )
 
     foto = models.ImageField(
         upload_to="fotos_perfil/",
-        blank=True
+        blank=True,
     )
 
     curso = models.ForeignKey(
@@ -58,15 +56,13 @@ class PerfilUsuario(models.Model):
         return self.usuario.username
 
 
-
-
 class Empresa(models.Model):
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="empresa",
         null=True,
-        blank=True
+        blank=True,
     )
     nome = models.CharField(max_length=100)
     email = models.EmailField()
@@ -83,9 +79,9 @@ class Empresa(models.Model):
 
 class Oportunidade(models.Model):
     MODALIDADES = [
-        ("Presencial", "Presencial"),
-        ("Híbrido", "Híbrido"),
-        ("Remoto", "Remoto"),
+        ("Presencial", _("Presencial")),
+        ("Híbrido", _("Híbrido")),
+        ("Remoto", _("Remoto")),
     ]
 
     titulo = models.CharField(max_length=120)
@@ -107,7 +103,7 @@ class Oportunidade(models.Model):
     )
     area = models.CharField(max_length=100, blank=True)
     bolsa = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    requisitos = models.TextField(blank=True, help_text="Um requisito por linha")
+    requisitos = models.TextField(blank=True, help_text=_("Um requisito por linha"))
     ativa = models.BooleanField(default=True)
     publicada_em = models.DateTimeField(auto_now_add=True)
 
@@ -119,7 +115,7 @@ class Oportunidade(models.Model):
 
     @property
     def publicada(self):
-        return "Publicada recentemente"
+        return _("Publicada recentemente")
 
     @property
     def sobre_empresa(self):
@@ -140,21 +136,21 @@ class Candidatura(models.Model):
     STATUS_RETIRADA = "retirada"
 
     STATUS_CHOICES = [
-        (STATUS_ENVIADA, "Enviada"),
-        (STATUS_ANALISE, "Em análise"),
-        (STATUS_ENTREVISTA, "Entrevista"),
-        (STATUS_APROVADA, "Aprovada"),
+        (STATUS_ENVIADA, _("Enviada")),
+        (STATUS_ANALISE, _("Em análise")),
+        (STATUS_ENTREVISTA, _("Entrevista")),
+        (STATUS_APROVADA, _("Aprovada")),
         (
             STATUS_NAO_SELECIONADA,
-            "Não selecionada",
+            _("Não selecionada"),
         ),
-        (STATUS_RETIRADA, "Retirada"),
+        (STATUS_RETIRADA, _("Retirada")),
     ]
 
     ORIGENS = [
-        ("home", "Home"),
-        ("match", "Match"),
-        ("detalhe", "Detalhe da vaga"),
+        ("home", _("Home")),
+        ("match", _("Match")),
+        ("detalhe", _("Detalhe da vaga")),
     ]
 
     usuario = models.ForeignKey(
@@ -207,23 +203,24 @@ class Candidatura(models.Model):
     @property
     def status_descricao(self):
         descricoes = {
-            self.STATUS_ENVIADA:
-                "Sua candidatura foi enviada com sucesso.",
-
-            self.STATUS_ANALISE:
-                "A empresa está avaliando seu perfil.",
-
-            self.STATUS_ENTREVISTA:
-                "Você avançou para a etapa de entrevista.",
-
-            self.STATUS_APROVADA:
-                "Sua candidatura foi aprovada.",
-
-            self.STATUS_NAO_SELECIONADA:
-                "O processo foi encerrado para esta candidatura.",
-
-            self.STATUS_RETIRADA:
-                "Esta candidatura foi retirada.",
+            self.STATUS_ENVIADA: _(
+                "Sua candidatura foi enviada com sucesso."
+            ),
+            self.STATUS_ANALISE: _(
+                "A empresa está avaliando seu perfil."
+            ),
+            self.STATUS_ENTREVISTA: _(
+                "Você avançou para a etapa de entrevista."
+            ),
+            self.STATUS_APROVADA: _(
+                "Sua candidatura foi aprovada."
+            ),
+            self.STATUS_NAO_SELECIONADA: _(
+                "O processo foi encerrado para esta candidatura."
+            ),
+            self.STATUS_RETIRADA: _(
+                "Esta candidatura foi retirada."
+            ),
         }
 
         return descricoes.get(
@@ -235,8 +232,7 @@ class Candidatura(models.Model):
         return (
             f"{self.usuario} -> "
             f"{self.oportunidade}"
-        )    
-        
+        )
 
 
 class Favorito(models.Model):
@@ -259,6 +255,7 @@ class Favorito(models.Model):
                 name="favorito_usuario_oportunidade_unico",
             )
         ]
+
 
 class HistoricoStatusCandidatura(models.Model):
 
@@ -306,8 +303,8 @@ class HistoricoStatusCandidatura(models.Model):
             f"{self.get_status_novo_display()}"
         )
 
+
 class VagaDescartada(models.Model):
-   
 
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -359,8 +356,8 @@ class Conversa(models.Model):
 
 class Mensagem(models.Model):
     AUTORES = [
-        ("empresa", "Empresa"),
-        ("candidato", "Candidato"),
+        ("empresa", _("Empresa")),
+        ("candidato", _("Candidato")),
     ]
 
     conversa = models.ForeignKey(
@@ -368,17 +365,18 @@ class Mensagem(models.Model):
         on_delete=models.CASCADE,
         related_name="mensagens",
     )
-    
+
     autor = models.CharField(max_length=20, choices=AUTORES)
     texto = models.TextField()
     criada_em = models.DateTimeField(auto_now_add=True)
-    #mudança aqui 
     lida_pelo_candidato = models.BooleanField(default=False)
+
     class Meta:
         ordering = ["criada_em", "id"]
 
     def __str__(self):
         return f"{self.get_autor_display()}: {self.texto[:40]}"
+
 
 class Notificacao(models.Model):
     usuario = models.ForeignKey(
@@ -392,8 +390,8 @@ class Notificacao(models.Model):
         related_name="notificacoes",
     )
     criada_em = models.DateTimeField(auto_now_add=True)
-    entregue = models.BooleanField(default=False)  #já virou notificação do navegador
-    lida = models.BooleanField(default=False)      #já foi vista no painel do sino
+    entregue = models.BooleanField(default=False)
+    lida = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-criada_em", "-id"]
@@ -422,21 +420,22 @@ class PushSubscription(models.Model):
     def __str__(self):
         return f"{self.usuario.username} - {self.endpoint[:40]}"
 
+
 class SolicitacaoSuporte(models.Model):
     TIPO_CANDIDATO = "candidato"
     TIPO_EMPREGADOR = "empregador"
     TIPOS_CONTA = [
-        (TIPO_CANDIDATO, "Candidato"),
-        (TIPO_EMPREGADOR, "Empregador"),
+        (TIPO_CANDIDATO, _("Candidato")),
+        (TIPO_EMPREGADOR, _("Empregador")),
     ]
 
     STATUS_ABERTA = "aberta"
     STATUS_ANALISE = "em_analise"
     STATUS_RESOLVIDA = "resolvida"
     STATUS_CHOICES = [
-        (STATUS_ABERTA, "Aberta"),
-        (STATUS_ANALISE, "Em análise"),
-        (STATUS_RESOLVIDA, "Resolvida"),
+        (STATUS_ABERTA, _("Aberta")),
+        (STATUS_ANALISE, _("Em análise")),
+        (STATUS_RESOLVIDA, _("Resolvida")),
     ]
 
     usuario = models.ForeignKey(
@@ -469,8 +468,8 @@ class SolicitacaoSuporte(models.Model):
 
     class Meta:
         ordering = ["-criada_em", "-id"]
-        verbose_name = "Solicitação de suporte"
-        verbose_name_plural = "Solicitações de suporte"
+        verbose_name = _("Solicitação de suporte")
+        verbose_name_plural = _("Solicitações de suporte")
 
     def __str__(self):
         return f"#{self.pk} - {self.assunto}"
