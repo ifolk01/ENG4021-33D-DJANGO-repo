@@ -302,7 +302,7 @@ def _criar_candidatura_e_conversa(usuario, oportunidade, origem):
     )
 
     if criada:
-        notificacao, _ = Notificacao.objects.get_or_create(
+        notificacao, notificacao_criada = Notificacao.objects.get_or_create(
             usuario=usuario,
             candidatura=candidatura,
         )
@@ -1150,7 +1150,7 @@ def assistente_vaga(request, conversa_id):
 def editar_perfil(request):
     usuario = request.user
 
-    perfil_usuario, _ = PerfilUsuario.objects.get_or_create(
+    perfil_usuario, perfil_criado = PerfilUsuario.objects.get_or_create(
         usuario=usuario
     )
 
